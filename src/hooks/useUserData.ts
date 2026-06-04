@@ -15,6 +15,9 @@ export function useUserData() {
   const [sessionStartTime, setSessionStartTime] = useState(() => {
     return Number(localStorage.getItem("unsit_session_start_time") || "0");
   });
+  const [lastBreakTime, setLastBreakTime] = useState<number>(() => {
+    return Number(localStorage.getItem("unsit_last_break_time") || "0");
+  });
 
   // Streamlined dynamic streak calculation
   const calculateStreak = useCallback((activityLogs: ActivityLog[]) => {
@@ -45,14 +48,10 @@ export function useUserData() {
     return streak;
   }, []);
 
-  // Sitting time calculation based on elapsed time since the last active break, gated by active session start time
-  const calculateSittingMinutes = useCallback((activityLogs: ActivityLog[], active: boolean, start: number) => {
-    if (!active || start === 0) return 0;
-    const lastActivity = activityLogs.length > 0
-      ? new Date(activityLogs[0].completed_at).getTime()
-      : 0;
-    const referenceTime = Math.max(start, lastActivity);
-    const diff = Math.floor((Date.now() - referenceTime) / 60000);
+  // Sitting time calculation based on elapsed time since the last active break, gated by active session status
+  const calculateSittingMinutes = useCallback((active: boolean, lastBreak: number) => {
+    if (!active || lastBreak === 0) return 0;
+    const diff = Math.floor((Date.now() - lastBreak) / 60000);
     return Math.max(0, diff);
   }, []);
 
@@ -87,8 +86,16 @@ export function useUserData() {
 
       const streak = calculateStreak(fetchedLogs);
       const sessionActive = localStorage.getItem("unsit_session_active") === "true";
-      const startTime = Number(localStorage.getItem("unsit_session_start_time") || "0");
-      const sittingMinutes = calculateSittingMinutes(fetchedLogs, sessionActive, startTime);
+      
+      // Load last break from localStorage, fallback to last fetched log
+      let localLastBreak = Number(localStorage.getItem("unsit_last_break_time") || "0");
+      if (localLastBreak === 0 && fetchedLogs.length > 0) {
+        localLastBreak = new Date(fetchedLogs[0].completed_at).getTime();
+        localStorage.setItem("unsit_last_break_time", String(localLastBreak));
+      }
+      setLastBreakTime(localLastBreak);
+
+      const sittingMinutes = calculateSittingMinutes(sessionActive, localLastBreak);
 
       if (statsRes.data) {
         const activeStats = statsRes.data as UserStats;
@@ -120,7 +127,7 @@ export function useUserData() {
     if (!user) return;
 
     const interval = setInterval(() => {
-      const currentSittingMins = calculateSittingMinutes(logs, isSessionActive, sessionStartTime);
+      const currentSittingMins = calculateSittingMinutes(isSessionActive, lastBreakTime);
       
       setStats((s: UserStats | null) => {
         if (!s) return null;
@@ -137,7 +144,7 @@ export function useUserData() {
     }, 10000); // 10 seconds interval
 
     return () => clearInterval(interval);
-  }, [user, logs, isSessionActive, sessionStartTime, calculateSittingMinutes]);
+  }, [user, isSessionActive, lastBreakTime, calculateSittingMinutes]);
 
   // Settings: Personality modification
   const updatePersonality = useCallback(
@@ -164,8 +171,10 @@ export function useUserData() {
     const now = Date.now();
     localStorage.setItem("unsit_session_active", "true");
     localStorage.setItem("unsit_session_start_time", String(now));
+    localStorage.setItem("unsit_last_break_time", String(now));
     setIsSessionActive(true);
     setSessionStartTime(now);
+    setLastBreakTime(now);
 
     setStats((s: UserStats | null) => {
       if (!s) return null;
@@ -183,8 +192,10 @@ export function useUserData() {
   const stopSession = useCallback(async () => {
     localStorage.removeItem("unsit_session_active");
     localStorage.removeItem("unsit_session_start_time");
+    localStorage.removeItem("unsit_last_break_time");
     setIsSessionActive(false);
     setSessionStartTime(0);
+    setLastBreakTime(0);
 
     setStats((s: UserStats | null) => {
       if (!s) return null;
@@ -244,6 +255,11 @@ export function useUserData() {
       await supabase.from("user_stats").update(updates).eq("user_id", user.id);
       setStats((s: UserStats | null) => (s ? { ...s, ...updates } : null));
 
+      // Reset local last break time
+      const now = Date.now();
+      localStorage.setItem("unsit_last_break_time", String(now));
+      setLastBreakTime(now);
+
       // 4. Update relative goals (goal_type: exercise or breaks)
       const updatedGoals = await Promise.all(
         goals.map(async (goal) => {
@@ -289,7 +305,15 @@ export function useUserData() {
 
         // 3. Recalculate streak and sitting minutes based on remaining history
         const streak = calculateStreak(updatedLogs);
-        const sittingMinutes = calculateSittingMinutes(updatedLogs, isSessionActive, sessionStartTime);
+        
+        let localLastBreak = 0;
+        if (updatedLogs.length > 0) {
+          localLastBreak = new Date(updatedLogs[0].completed_at).getTime();
+        }
+        localStorage.setItem("unsit_last_break_time", String(localLastBreak));
+        setLastBreakTime(localLastBreak);
+
+        const sittingMinutes = calculateSittingMinutes(isSessionActive, localLastBreak);
  
         // 4. Adjust stats
         const updates = {
@@ -304,7 +328,7 @@ export function useUserData() {
         console.error("Error deleting activity log:", err);
       }
     },
-    [user, stats, logs, isSessionActive, sessionStartTime, calculateStreak, calculateSittingMinutes]
+    [user, stats, logs, isSessionActive, calculateStreak, calculateSittingMinutes]
   );
 
   // CRUD: Add Goal
