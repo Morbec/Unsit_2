@@ -48,8 +48,9 @@ export function useUserData() {
   // Sitting time calculation based on elapsed time since the last active break, gated by active session start time
   const calculateSittingMinutes = useCallback((activityLogs: ActivityLog[], active: boolean, start: number) => {
     if (!active || start === 0) return 0;
-    if (activityLogs.length === 0) return 0;
-    const lastActivity = new Date(activityLogs[0].completed_at).getTime();
+    const lastActivity = activityLogs.length > 0
+      ? new Date(activityLogs[0].completed_at).getTime()
+      : 0;
     const referenceTime = Math.max(start, lastActivity);
     const diff = Math.floor((Date.now() - referenceTime) / 60000);
     return Math.max(0, diff);
@@ -116,7 +117,7 @@ export function useUserData() {
 
   // Real-time ticking sitting timer (re-calculates sitting time every 10 seconds)
   useEffect(() => {
-    if (!user || logs.length === 0) return;
+    if (!user) return;
 
     const interval = setInterval(() => {
       const currentSittingMins = calculateSittingMinutes(logs, isSessionActive, sessionStartTime);
