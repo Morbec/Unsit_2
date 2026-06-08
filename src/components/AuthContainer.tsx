@@ -12,6 +12,10 @@ export default function AuthContainer({ onSuccess }: Props) {
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   
+  const [consentDataCollection, setConsentDataCollection] = useState(false);
+  const [consentTermsPrivacy, setConsentTermsPrivacy] = useState(false);
+  const [activeModal, setActiveModal] = useState<"privacy" | "terms" | null>(null);
+  
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
@@ -23,6 +27,12 @@ export default function AuthContainer({ onSuccess }: Props) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
+
+    if (!isLogin && (!consentDataCollection || !consentTermsPrivacy)) {
+      showFeedback("error", "You must agree to the Terms of Service and data collection policy to sign up.");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -178,13 +188,59 @@ export default function AuthContainer({ onSuccess }: Props) {
             </div>
           </div>
 
+          {!isLogin && (
+            <div className="space-y-4 pt-1 mb-2">
+              {/* Consent 1: GDPR Information Disclosure */}
+              <label className="flex items-start gap-3 cursor-pointer select-none text-[11px] text-gray-400 font-sans leading-relaxed text-left">
+                <input
+                  type="checkbox"
+                  checked={consentDataCollection}
+                  onChange={(e) => setConsentDataCollection(e.target.checked)}
+                  className="mt-1 h-3.5 w-3.5 rounded border-white/10 bg-slate-900 text-neon-coral focus:ring-neon-coral focus:ring-offset-slate-950 transition-all shrink-0"
+                />
+                <span>
+                  To enable us to deliver the Unsit service, we collect the following information: email address, fitness goals and exercise history. We <strong className="text-gray-300">NEVER</strong> share or sell this data to any third parties. We may contact you from time to time with updates on our service offerings. We will keep this data until notified by you using email at the following address: <a href="mailto:iant@ciculu.com" className="text-neon-coral hover:underline">iant@ciculu.com</a>.
+                </span>
+              </label>
+
+              {/* Consent 2: Terms and Privacy Policy */}
+              <label className="flex items-start gap-3 cursor-pointer select-none text-[11px] text-gray-400 font-sans leading-relaxed text-left">
+                <input
+                  type="checkbox"
+                  checked={consentTermsPrivacy}
+                  onChange={(e) => setConsentTermsPrivacy(e.target.checked)}
+                  className="mt-1 h-3.5 w-3.5 rounded border-white/10 bg-slate-900 text-neon-coral focus:ring-neon-coral focus:ring-offset-slate-950 transition-all shrink-0"
+                />
+                <span>
+                  I agree to the{" "}
+                  <button
+                    type="button"
+                    onClick={() => setActiveModal("privacy")}
+                    className="text-neon-coral hover:underline font-semibold"
+                  >
+                    Privacy Policy
+                  </button>{" "}
+                  and{" "}
+                  <button
+                    type="button"
+                    onClick={() => setActiveModal("terms")}
+                    className="text-neon-coral hover:underline font-semibold"
+                  >
+                    Terms of Service
+                  </button>
+                  . I understand my data will be used to deliver the exercise program.
+                </span>
+              </label>
+            </div>
+          )}
+
           {/* Submit CTA */}
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || (!isLogin && (!consentDataCollection || !consentTermsPrivacy))}
             className={`w-full py-3.5 rounded-2xl font-heading font-bold text-sm tracking-wide text-white uppercase transition-all duration-300 ${
               isLogin ? "gradient-bg-cyan shadow-neon-cyan hover:opacity-90" : "gradient-bg-coral shadow-neon-coral hover:opacity-90"
-            } disabled:opacity-50 active:scale-[0.98] select-none`}
+            } disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none active:scale-[0.98] select-none`}
           >
             {loading ? "AUTHENTICATING..." : isLogin ? "LOG IN 🚀" : "SIGN UP 🚀"}
           </button>
@@ -213,6 +269,8 @@ export default function AuthContainer({ onSuccess }: Props) {
               onClick={() => {
                 setIsLogin(!isLogin);
                 setFeedback(null);
+                setConsentDataCollection(false);
+                setConsentTermsPrivacy(false);
               }}
               type="button"
               className={`font-semibold underline ml-1 hover:text-white transition-colors ${
@@ -225,6 +283,79 @@ export default function AuthContainer({ onSuccess }: Props) {
         </div>
 
       </div>
+
+      {/* Policy Modals */}
+      {activeModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in">
+          <div className="w-full max-w-md glass-panel rounded-3xl p-6 border border-white/10 shadow-2xl relative max-h-[85vh] flex flex-col">
+            <h3 className="text-lg font-bold text-white font-heading mb-4 flex items-center justify-between border-b border-white/5 pb-3">
+              {activeModal === "privacy" ? "Privacy Policy" : "Terms of Service"}
+              <button
+                onClick={() => setActiveModal(null)}
+                className="p-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:text-white transition-all text-gray-400 text-xs px-2.5 font-bold"
+              >
+                Close
+              </button>
+            </h3>
+            
+            <div className="flex-1 overflow-y-auto text-xs text-gray-300 font-sans space-y-4 pr-1 scroll-hide">
+              {activeModal === "privacy" ? (
+                <>
+                  <p className="font-semibold text-white">Last Updated: June 2026</p>
+                  <p>
+                    Unsit is committed to protecting your privacy. This Privacy Policy explains how we collect, use, and safeguard your data when you use our web application.
+                  </p>
+                  <h4 className="font-bold text-white font-heading text-sm mt-3">1. Information We Collect</h4>
+                  <p>
+                    To deliver our gamified desk-break service, we collect and store:
+                  </p>
+                  <ul className="list-disc list-inside space-y-1 pl-2 text-gray-400">
+                    <li>Your email address (for account creation, security, and verification).</li>
+                    <li>Fitness goals and preferences (alert thresholds, customized timings).</li>
+                    <li>Exercise history and completion logs (completed workouts, earned Unsit points).</li>
+                  </ul>
+                  <h4 className="font-bold text-white font-heading text-sm mt-3">2. How We Use Your Information</h4>
+                  <p>
+                    We use your data solely to calculate your sitting intervals, track your scores/streak on the leaderboard, and personalize your experience. We <strong className="text-white">never</strong> sell, rent, or share your personal data with third parties.
+                  </p>
+                  <h4 className="font-bold text-white font-heading text-sm mt-3">3. Data Retention & Your Rights</h4>
+                  <p>
+                    Under GDPR, you have the right to access, rectify, or erase your data at any time. We will retain your information until you request its deletion. If you wish to delete your account and all associated logs, email us at <a href="mailto:iant@ciculu.com" className="text-neon-coral hover:underline">iant@ciculu.com</a> and we will process your request promptly.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="font-semibold text-white">Last Updated: June 2026</p>
+                  <p>
+                    By creating an account or using Unsit, you agree to comply with and be bound by the following Terms of Service.
+                  </p>
+                  <h4 className="font-bold text-white font-heading text-sm mt-3">1. Use of the Service</h4>
+                  <p>
+                    Unsit is designed to encourage movement and reduce sedentary behavior. It is provided for personal, non-commercial use. The exercise suggestions (stretches, squats, etc.) are meant for healthy individuals.
+                  </p>
+                  <h4 className="font-bold text-white font-heading text-sm mt-3">2. Health & Safety Disclaimer</h4>
+                  <p>
+                    You should consult your doctor before starting any new exercise routine. If you feel pain, discomfort, or dizziness during any Unsit activity, stop immediately. We are not responsible for any physical injuries or health conditions resulting from the use of our service.
+                  </p>
+                  <h4 className="font-bold text-white font-heading text-sm mt-3">3. Account Security</h4>
+                  <p>
+                    You are responsible for maintaining the confidentiality of your account credentials. Contact us at <a href="mailto:iant@ciculu.com" className="text-neon-coral hover:underline">iant@ciculu.com</a> if you suspect any unauthorized access.
+                  </p>
+                </>
+              )}
+            </div>
+
+            <div className="pt-4 border-t border-white/5 mt-4 flex justify-end">
+              <button
+                onClick={() => setActiveModal(null)}
+                className="py-2 px-4 rounded-xl gradient-bg-cyan text-xs font-bold text-white shadow-neon-cyan hover:opacity-95 transition-all select-none"
+              >
+                I Understand
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

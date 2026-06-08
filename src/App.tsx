@@ -2,6 +2,7 @@ import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { useUserData } from "@/hooks/useUserData";
 import AuthContainer from "@/components/AuthContainer";
 import Dashboard from "@/components/Dashboard";
+import CookieBanner from "@/components/CookieBanner";
 import { Sparkles } from "lucide-react";
 
 function AppContent() {
@@ -48,7 +49,12 @@ function AppContent() {
 
   // Not Logged In -> Show Auth
   if (!user) {
-    return <AuthContainer />;
+    return (
+      <>
+        <AuthContainer />
+        <CookieBanner />
+      </>
+    );
   }
 
   // Logged In -> Show Dashboard
@@ -71,6 +77,7 @@ function AppContent() {
         deleteActivityLog={deleteActivityLog}
         onSignOut={signOut}
       />
+      <CookieBanner />
     </div>
   );
 }
