@@ -89,12 +89,12 @@ ALTER TABLE activity_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fitness_goals ENABLE ROW LEVEL SECURITY;
 
 -- Profiles Policies
-CREATE POLICY "Users can view their own profile." ON profiles FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Allow public read access to profiles" ON profiles FOR SELECT USING (true);
 CREATE POLICY "Users can update their own profile." ON profiles FOR UPDATE USING (auth.uid() = user_id);
 CREATE POLICY "Users can insert their own profile." ON profiles FOR INSERT WITH CHECK (auth.uid() = user_id);
 
 -- User Stats Policies
-CREATE POLICY "Users can view their own stats." ON user_stats FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Allow public read access to user stats" ON user_stats FOR SELECT USING (true);
 CREATE POLICY "Users can update their own stats." ON user_stats FOR UPDATE USING (auth.uid() = user_id);
 CREATE POLICY "Users can insert their own stats." ON user_stats FOR INSERT WITH CHECK (auth.uid() = user_id);
 
